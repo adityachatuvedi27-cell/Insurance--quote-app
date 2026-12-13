@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Multi-Insurer Quote App</title>
+  <style>
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
+    body { margin: 0; background: #f3f6fb; color: #162032; padding: 14px; }
+    .app { max-width: 520px; margin: 0 auto; }
+    .card { background: #fff; border-radius: 14px; padding: 16px; box-shadow: 0 4px 16px rgba(15, 23, 42, 0.06); margin-bottom: 14px; }
+    h1 { font-size: 1.15rem; margin: 0 0 4px; }
+    .sub { font-size: 0.85rem; color: #5b687c; margin: 0 0 14px; }
+    .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .field { margin-bottom: 12px; }
+    label { display: block; font-size: 0.8rem; font-weight: 600; margin-bottom: 5px; color: #2c3a4f; }
+    input, select { width: 100%; padding: 11px 12px; border: 1px solid #cbd5e1; border-radius: 10px; font-size: 0.95rem; background: #fff; }
+    .addons { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; }
+    .chip { display: inline-flex; align-items: center; gap: 6px; padding: 8px 12px; border: 1px solid #cbd5e1; border-radius: 999px; font-size: 0.85rem; cursor: pointer; background: #f8fafc; }
+    button { width: 100%; padding: 13px; border: 0; border-radius: 12px; background: #1d4ed8; color: #fff; font-size: 1rem; font-weight: 600; cursor: pointer; }
+    button:disabled { background: #94a3b8; }
+    .quote-card { border: 1px solid #e2e8f0; border-radius: 12px; padding: 14px; margin-bottom: 10px; background: #fff; }
+    .quote-top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
+    .insurer { font-weight: 700; font-size: 1rem; }
+    .price { font-weight: 800; font-size: 1.1rem; color: #0f766e; }
+    .meta { font-size: 0.82rem; color: #475569; margin-bottom: 10px; }
+    .wa-btn { background: #16a34a; padding: 9px 12px; font-size: 0.88rem; border-radius: 9px; }
+    .status { font-size: 0.82rem; color: #475569; margin-top: 10px; text-align: center; }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <div class="card">
+      <h1>Car Insurance Quote Finder</h1>
+      <p class="sub">Ek baar details dalein — sabhi companies ka comparison dekhein</p>
+
+      <form id="quoteForm">
+        <div class="grid">
+          <div class="field">
+            <label for="regNo">Vehicle / RC Number</label>
+            <input id="regNo" name="regNo" placeholder="MP09AB1234" required />
+          </div>
+          <div class="field">
+            <label for="mfgYear">Mfg Year</label>
+            <input id="mfgYear" name="mfgYear" type="number" min="2005" max="2026" value="2021" required />
+          </div>
+        </div>
+
+        <div class="grid">
+          <div class="field">
+            <label for="model">Make & Model</label>
+            <input id="model" name="model" placeholder="Maruti Swift VXI" required />
+          </div>
+          <div class="field">
+            <label for="ncb">Previous NCB (%)</label>
+            <select id="ncb" name="ncb">
+              <option value="0">0%</option>
+              <option value="20" selected>20%</option>
+              <option value="25">25%</option>
+              <option value="35">35%</option>
+              <option value="45">45%</option>
+              <option value="50">50%</option>
+            </select>
+          </div>
+        </div>
+
+        <label>Add-ons</label>
+        <div class="addons">
+          <label class="chip"><input type="checkbox" name="addons" value="Zero Dep" checked /> Zero Dep</label>
+          <label class="chip"><input type="checkbox" name="addons" value="Engine Protect" /> Engine Protect</label>
+          <label class="chip"><input type="checkbox" name="addons" value="RSA" /> Roadside Assist</label>
+        </div>
+
+        <button id="submitBtn" type="submit">Get All Quotes</button>
+        <div id="statusText" class="status"></div>
+      </form>
+    </div>
+
+    <div id="results"></div>
+  </div>
+
+  <script>
+    const form = document.getElementById("quoteForm");
+    const resultsEl = document.getElementById("results");
+    const statusEl = document.getElementById("statusText");
+    const submitBtn = document.getElementById("submitBtn");
+
+    function getFallbackQuotes(payload) {
+      const base = payload.ncb >= 25 ? 8450 : 9650;
+      return [
+        { company: "Company A (Demo)", idv: "₹4,85,000", addonsIncluded: payload.addons.join(", ") || "None", premium: `₹${base.toLocaleString("en-IN")}` },
+        { company: "Company B (Demo)", idv: "₹5,05,000", addonsIncluded: payload.addons.join(", ") || "None", premium: `₹${(base + 620).toLocaleString("en-IN")}` }
+      ];
+    }
+
+    function renderQuotes(quotes, payload) {
+      if (!quotes.length) {
+        resultsEl.innerHTML = `<div class="card">Koi quotation nahi mila.</div>`;
+        return;
+      }
+      resultsEl.innerHTML = quotes.map((q) => {
+        const msg = encodeURIComponent(
+          `Car Insurance Quote (${payload.regNo} - ${payload.model}):\n` +
+          `Insurer: ${q.company}\nIDV: ${q.idv}\nAdd-ons: ${q.addonsIncluded}\nFinal Premium: ${q.premium}`
+        );
+        return `
+          <div class="quote-card">
+            <div class="quote-top">
+              <span class="insurer">${q.company}</span>
+              <span class="price">${q.premium}</span>
+            </div>
+            <div class="meta">IDV: ${q.idv} • Add-ons: ${q.addonsIncluded}</div>
+            <button type="button" class="wa-btn" onclick="window.open('https://wa.me/?text=${msg}', '_blank')">
+              Share on WhatsApp
+            </button>
+          </div>
+        `;
+      }).join("");
+    }
+
+    form.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const addons = Array.from(document.querySelectorAll('input[name="addons"]:checked')).map((el) => el.value);
+      const payload = {
+        regNo: document.getElementById("regNo").value.trim().toUpperCase(),
+        mfgYear: Number(document.getElementById("mfgYear").value),
+        model: document.getElementById("model").value.trim(),
+        ncb: Number(document.getElementById("ncb").value),
+        addons
+      };
+
+      submitBtn.disabled = true;
+      statusEl.textContent = "Companies se quotes fetch ho rahe hain...";
+
+      try {
+        const res = await fetch("/api/quotes", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload)
+        });
+        if (!res.ok) throw new Error("Backend not connected yet");
+        const data = await res.json();
+        renderQuotes(data.quotes || [], payload);
+        statusEl.textContent = `Updated for ${payload.regNo}`;
+      } catch (_) {
+        renderQuotes(getFallbackQuotes(payload), payload);
+        statusEl.textContent = "Preview mode: Backend /api/quotes connect hone par live bot data aayega.";
+      } finally {
+        submitBtn.disabled = false;
+      }
+    });
+  </script>
+</body>
+</html>
+
